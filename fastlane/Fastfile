@@ -5,6 +5,11 @@ default_platform(:mac)
 SIGNING_IDENTITY = 'Developer ID Application: ryuya watanabe (FZ35ZF3CZV)'
 PROJECT_ROOT = File.expand_path('..', __dir__)
 
+def current_signing_identity
+  sh('/usr/bin/ruby', File.join(PROJECT_ROOT, 'fastlane', 'select-signing-identity.rb'),
+     SIGNING_IDENTITY, log: false).strip
+end
+
 platform :mac do
   desc 'Install the Developer ID certificate managed by match'
   lane :setup_certificates do
@@ -44,7 +49,7 @@ platform :mac do
         '--clean', '--noconfirm', '--windowed', '--onedir',
         '--target-arch', 'arm64',
         '--osx-bundle-identifier', 'net.ryuya-dev.TtT-ScoreInput',
-        '--codesign-identity', SIGNING_IDENTITY,
+        '--codesign-identity', current_signing_identity,
         '--name', 'TtT_ScoreInput',
         'TtT_ScoreInput.py'
       )
@@ -83,7 +88,7 @@ platform :mac do
         '-ov', '-format', 'UDZO',
         dmg_path
       )
-      sh('codesign', '--force', '--timestamp', '--sign', SIGNING_IDENTITY, dmg_path)
+      sh('codesign', '--force', '--timestamp', '--sign', current_signing_identity, dmg_path)
       sh('codesign', '--verify', '--strict', '--verbose=2', dmg_path)
       sh(
         'xcrun', 'notarytool', 'submit', dmg_path,
