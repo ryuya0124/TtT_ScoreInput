@@ -1,6 +1,6 @@
 # 開発手順
 
-Go 1.27.5、Cコンパイラ、各OSのデスクトップ開発環境を使用します。WindowsではMinGW-w64、macOSではXcode Command Line Tools、Ubuntuでは以下を用意します。
+Go 1.27.5、Cコンパイラ、各OSのデスクトップ開発環境を使用します。Windows x64ではMinGW-w64、macOSではXcode Command Line Tools、Ubuntuでは以下を用意します。
 
 ```sh
 sudo apt install build-essential libgtk-3-dev fonts-noto-cjk
@@ -26,7 +26,9 @@ TTT_CLEARSHEET=/path/to/TtT_ClearSheet.xlsx go test -count=1 -v ./internal/score
 
 ## 配布
 
-mainへのpush、プルリクエスト、手動実行で3 OSのテストとビルドを行います。`vX.Y.Z` タグではmacOS版をfastlane matchのDeveloper IDで署名し、アプリとDMGの公証・ステープル後に3 OSの成果物をGitHub Releasesへ公開します。
+Windows x64・ARM64、Ubuntu x64、macOS ARM64でテストとビルドを行います。Windows ARM64は `windows-11-arm` で `CGO_ENABLED=0` を指定し、IUP-Go同梱のARM64用Win32ライブラリを使います。Windowsの両版で実行ファイルのPEヘッダーを検査します。
+
+mainの手動実行で `notarize` を有効にすると、fastlaneで署名・公証したDMGをActionsの成果物として取得できます。`vX.Y.Z` タグではmacOS版をfastlane matchのDeveloper IDで署名し、アプリとDMGの公証・ステープル後に4種類の成果物をGitHub Releasesへ公開します。
 
 ## ネイティブ画面のテスト
 

@@ -4,7 +4,7 @@
 
 ## 使い方
 
-1. [Releases](https://github.com/ryuya0124/TtT_ScoreInput/releases) から利用環境に合うファイルをダウンロードします。Windows 11 x64、Ubuntu x64では展開して起動します。macOS（Apple Silicon）ではDMG内のアプリを「アプリケーション」にコピーします。
+1. [Releases](https://github.com/ryuya0124/TtT_ScoreInput/releases) から利用環境に合うファイルをダウンロードします。Windows 11 x64・ARM64、Ubuntu x64では展開して起動します。macOS（Apple Silicon / ARM64）ではDMG内のアプリを「アプリケーション」にコピーします。
 2. [TetoteConnect-ClearSheet](https://github.com/neco0814/TetoteConnect-ClearSheet/releases) の `TtT_ClearSheet.xlsx` と、[TetoteConnect-Score](https://github.com/3-show/TetoteConnect-Score) または [TetoconeScoreDataTool](https://github.com/chespins/TetoconeScoreDataTool) で出力したUTF-8のCSVを用意します。
 3. **Excelファイルは上書きされます。** 必要に応じてコピーを作り、Excelで開いている場合は閉じます。
 4. 2ファイルをアプリにドラッグ＆ドロップするか、「参照」で選択します。パスの直接入力もできます。

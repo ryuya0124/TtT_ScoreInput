@@ -35,7 +35,8 @@ platform :mac do
         keychain_name: keychain_name,
         keychain_password: keychain_password
       )
-      sh("security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k '#{keychain_password}' '#{keychain_path}'")
+      sh('security', 'set-key-partition-list', '-S', 'apple-tool:,apple:,codesign:',
+         '-s', '-k', keychain_password, keychain_path, log: false)
     else
       match(type: 'developer_id', platform: 'macos', readonly: true, skip_provisioning_profiles: true)
     end
