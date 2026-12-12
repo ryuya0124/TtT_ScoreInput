@@ -1,8 +1,6 @@
-__pycache__/
-*.py[cod]
-.venv/
-build/
-dist/
-*.spec
+/TtT_ScoreInput
+/TtT_ScoreInput.exe
+/dist/
 fastlane/README.md
 fastlane/report.xml
+.DS_Store

@@ -1,92 +1,28 @@
 # TtT_ScoreInput
-# 説明
-テトテコネクトの全楽曲と難易度をまとめたExcelファイルに、TetoteConnect-Scoreを使用してダウンロードしたCSVファイルを元にプレイ状況を書き込むツールです。<br>
-<br><br>
-Excelファイルはこちらから利用できます。<br>
-[TetoteConnect-ClearSheet](https://github.com/neco0814/TetoteConnect-ClearSheet)<br>
-CSVファイルはこちらから利用できます。<br>
-[TetoteConnect-Score](https://github.com/3-show/TetoteConnect-Score)<br>
-[TetoconeScoreDataTool](https://github.com/chespins/TetoconeScoreDataTool)
 
-![image](https://github.com/user-attachments/assets/b2385a2c-a2f1-4b67-828b-dacd442af340)
-![image](https://github.com/user-attachments/assets/75befec7-3315-43dc-b1b1-adf3b520aaf9)
-![image](https://github.com/user-attachments/assets/423f1f4d-5305-4c28-9039-4b5d06d3ffb2)
+テトテコネクトのプレイ記録をCSVから読み込み、Excelのクリアシートに反映する非公式デスクトップアプリです。Go版はブラウザやPythonのインストールなしで動作します。
 
-# Excel表記
-| 表記 | 意味 |
-----|----
+## 使い方
+
+1. [Releases](https://github.com/ryuya0124/TtT_ScoreInput/releases) から利用環境に合うファイルをダウンロードします。Windows 11 x64、Ubuntu x64では展開して起動します。macOS（Apple Silicon）ではDMG内のアプリを「アプリケーション」にコピーします。
+2. [TetoteConnect-ClearSheet](https://github.com/neco0814/TetoteConnect-ClearSheet/releases) の `TtT_ClearSheet.xlsx` と、[TetoteConnect-Score](https://github.com/3-show/TetoteConnect-Score) または [TetoconeScoreDataTool](https://github.com/chespins/TetoconeScoreDataTool) で出力したUTF-8のCSVを用意します。
+3. **Excelファイルは上書きされます。** 必要に応じてコピーを作り、Excelで開いている場合は閉じます。
+4. 2ファイルをアプリにドラッグ＆ドロップするか、「参照」で選択します。パスの直接入力もできます。
+5. 「処理を開始」を押します。更新した譜面数と、シートに見つからなかった曲名を確認できます。
+
+起動時と「デフォルトに設定」を押したときに、実行ファイルのあるフォルダ（macOSでは `.app` の隣）から `TtT_ClearSheet.xlsx` と名前順で最初のCSVを選択します。「パスをリセット」は選択を解除します。
+
+## 判定
+
+| 表記 | 判定 |
+| --- | --- |
 | AP | All Perfect |
 | FC | Full Combo |
 | CL | Clear |
 | FL | Failed |
 
-# 使用方法
-[Release](https://github.com/ryuya0124/TtT_ScoreInput/releases)から環境に合わせたファイルをダウンロードします。<br>
-全OS版ともポータブルです。macOS版は署名・公証済みDMGを開いて`.app`をApplicationsへドラッグし、アンインストール時はその`.app`をゴミ箱へ移してください。Windows／Ubuntu版は展開したフォルダを削除すればアンインストールできます。<br>
-**実行ファイルを使用する場合**
-<br>
-- Windows : **TtT_ScoreInput.exe**<br>
-- Ubuntu : **TtT_ScoreInput**<br>
-- macOS : **TtT_ScoreInput**<br>
+AP、FC、CL、FLの順で、最も良い結果を残します。クリアの基準はSTANDARDが50万、EXPERTが60万、ULTIMATEとCONNECTが70万、MANIACが80万です。未対応の難易度はスキップします。
 
-**TtT_ScoreInput.pyから実行する場合**
-<br>
-Python 3.14をインストールし、以下のコマンドで依存関係を導入します。<br>
-```
-python -m pip install -r requirements.txt
-```
-<br>
-<br>
-それぞれのファイルパスを設定します。<br>
+`ClearSheet`（なければ先頭シート）の2行目に `Title` と、I〜M列に `S E U M C` が必要です。曲名の末尾の空白は無視します。変更がない場合は保存しません。入力エラーや判定欄の数式などを検出した場合は上書きを中止します。
 
-**デフォルトに設定** を押すとスクリプトのフォルダ内にあるExcelファイルとCSVファイルを自動設定します。<br>
-> [!TIP] 
-> Excelファイルの名前は**TtT_ClearSheet.xlsx** である必要があります。
-
- **処理を開始** を押すと処理が開始されます。<br>
-
-> [!WARNING] 
-> **TtT_ClearSheet.xlsx** に上書き保存されます。
-
-# 対応OS
-| OS | 対応状況 |
-----|----
-| Windows 11 x64 | 対応（Windows Server 2025でビルド） |
-| Ubuntu latest x64 | 対応 |
-| macOS 26 Apple Silicon | 対応 |
-
-<br>
-
-> [!WARNING]
-> WSLで実行する場合は以下の方法でフォントの修正が必要です。<br>
-> https://nexem.hatenablog.com/entry/2020/07/18/223540
-<br>
-
-# 対応言語
-| 言語 | 対応状況 | 
-----|----
-| 日本語 | 対応 |
-| 英語 | 気が向いたら |
-| その他 | 気が向いたら |
-
-# ビルド方法
-Python 3.14をインストールし、任意のディレクトリで以下を実行します。macOSのHomebrew版Pythonを使う場合は、先に`brew install python-tk@3.14`でTkも導入してください。
-
-```
-git clone https://github.com/ryuya0124/TtT_ScoreInput.git
-cd TtT_ScoreInput
-python -m pip install -r requirements-build.txt
-python -m unittest discover -s tests -v
-python -m PyInstaller --clean --noconfirm --windowed --onedir --name TtT_ScoreInput TtT_ScoreInput.py
-```
-
-GitHub Actionsはタグをpushすると3 OS向け成果物を作成し、GitHub Releaseへ自動添付します。macOS版はfastlane matchで管理するDeveloper ID Application証明書で署名し、Appleの公証とstapleを完了したDMGとして配布します。Windows版は誤検知リスクを下げるため、公式PyInstaller 6.22.3のbootloaderをWindowsランナー上でソースからビルドし、`onedir`形式で配布します。これは誤検知の完全な防止を保証するものではありません。
-
-# 注意事項
-このツールは非公式のものであり、使用にあたっては自己責任でお願いします。<br>
-ツールの使用によって生じた損害や問題について、作成者は一切の責任を負いません。<br>
-使用前に必ず内容を理解し、納得の上でご利用ください。<br><br>
-二次配布やフォークして改良などはご自由にどうぞ！
-
-# 作成者
-りゅうや<br>
+[ビルドとテスト](DEVELOPMENT.md) · [作者](https://x.com/_ryuya_0124) · [ライセンス](LICENSE)
