@@ -66,7 +66,7 @@ jobs:
         run: |
           export TTT_CLEARSHEET="$RUNNER_TEMP/TtT_ClearSheet.xlsx"
           curl -fsSL --retry 3 https://github.com/neco0814/TetoteConnect-ClearSheet/releases/download/1.2.17/TtT_ClearSheet.xlsx -o "$TTT_CLEARSHEET"
-          echo "170094f37d16071fd0e4959a2429e0a4b79b5f6909fb5d6449304c2d2de445ac8  $TTT_CLEARSHEET" | sha256sum -c -
+          echo "70094f37d16071fd0e4959a2429e0a4b79b5f6909fb5d6449304c2d2de445ac8  $TTT_CLEARSHEET" | sha256sum -c -
           go test -count=1 -v -run TestUpstream ./internal/score
 
       - name: Build Windows application
