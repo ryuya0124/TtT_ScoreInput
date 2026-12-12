@@ -42,7 +42,7 @@ platform :mac do
     end
   end
 
-  desc 'Sign the Apple Silicon application'
+  desc 'Sign the macOS application'
   lane :sign_app do
     Dir.chdir(PROJECT_ROOT) do
       sh('codesign', '--force', '--options', 'runtime', '--timestamp', '--sign',
@@ -56,7 +56,7 @@ platform :mac do
     Dir.chdir(PROJECT_ROOT) do
       archive_path = File.expand_path('dist/TtT_ScoreInput-notarization.zip')
       dmg_staging_path = File.expand_path('dist/dmg-staging')
-      dmg_path = File.expand_path('dist/TtT_ScoreInput-macos-arm64.dmg')
+      dmg_path = File.expand_path('dist/TtT_ScoreInput.dmg')
 
       sh('ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', 'dist/TtT_ScoreInput.app', archive_path)
       sh(
