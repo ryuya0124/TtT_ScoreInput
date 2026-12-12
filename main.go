@@ -2,34 +2,31 @@ package main
 
 import (
 	"fmt"
-	"net/url"
+	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
-	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/app"
-	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/layout"
-	"fyne.io/fyne/v2/storage"
-	"fyne.io/fyne/v2/theme"
-	"fyne.io/fyne/v2/widget"
-
+	"github.com/gen2brain/iup-go/iup"
 	"github.com/ryuya0124/TtT_ScoreInput/internal/score"
 )
 
 func main() {
-	a := app.NewWithID("net.ryuya-dev.TtT-ScoreInput")
-	window := a.NewWindow("TtT_ScoreInput")
 	exe, err := os.Executable()
 	if err != nil {
-		dialog.ShowError(err, window)
-	} else {
-		setup(window, appDir(exe))
+		log.Fatal(err)
 	}
-	window.Resize(fyne.NewSize(720, 400))
-	window.ShowAndRun()
+	if iup.Open() != iup.NOERROR {
+		log.Fatal("GUIを初期化できません")
+	}
+	defer iup.Close()
+	f := newForm(appDir(exe))
+	if iup.ShowXY(f.window, iup.CENTER, iup.CENTER) == iup.ERROR {
+		log.Fatal("ウィンドウを表示できません")
+	}
+	iup.MainLoop()
 }
 
 func appDir(exe string) string {
@@ -42,137 +39,181 @@ func appDir(exe string) string {
 	return dir
 }
 
-type form struct {
-	window                 fyne.Window
-	dir                    string
-	excel, csv             *widget.Entry
-	start, reset, defaults *widget.Button
-	status                 *widget.Label
-	busy                   bool
-}
-
-func setup(w fyne.Window, dir string) *form {
-	f := &form{window: w, dir: dir, excel: widget.NewEntry(), csv: widget.NewEntry(), status: widget.NewLabel("")}
-	f.excel.SetPlaceHolder("TtT_ClearSheet.xlsx")
-	f.csv.SetPlaceHolder("スコアの CSV ファイル")
-	f.status.Wrapping = fyne.TextWrapBreak
-	f.start = widget.NewButtonWithIcon("処理を開始", theme.DocumentSaveIcon(), f.run)
-	f.start.Importance = widget.HighImportance
-	f.defaults = widget.NewButtonWithIcon("デフォルトに設定", theme.ViewRefreshIcon(), f.loadDefaults)
-	f.reset = widget.NewButton("パスをリセット", func() {
-		f.excel.SetText("")
-		f.csv.SetText("")
-		f.status.SetText("")
-	})
-	changed := func(string) {
-		f.status.SetText("")
-		if f.excel.Text != "" && f.csv.Text != "" {
-			f.start.Enable()
-		} else {
-			f.start.Disable()
-		}
-	}
-	f.excel.OnChanged = changed
-	f.csv.OnChanged = changed
-	changed("")
-	f.loadDefaults()
-	w.SetOnDropped(func(_ fyne.Position, uris []fyne.URI) {
-		if f.busy {
-			return
-		}
-		for _, uri := range uris {
-			if uri.Scheme() != "file" {
-				continue
-			}
-			switch strings.ToLower(uri.Extension()) {
-			case ".xlsx":
-				setPath(f.excel, filepath.FromSlash(uri.Path()))
-			case ".csv":
-				setPath(f.csv, filepath.FromSlash(uri.Path()))
-			}
-		}
-	})
-
-	title := widget.NewLabelWithStyle("テトテコネクト  •  スコアの取り込み", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	title.SizeName = theme.SizeNameSubHeadingText
-	description := widget.NewLabel("ファイルを選択するか、この画面にドラッグ＆ドロップしてください。")
-	open := widget.NewButtonWithIcon("フォルダを開く", theme.FolderOpenIcon(), func() {
-		if err := fyne.CurrentApp().OpenURL(&url.URL{Scheme: "file", Path: filepath.ToSlash(dir)}); err != nil {
-			dialog.ShowError(err, w)
-		}
-	})
-	open.Importance = widget.LowImportance
-	openDir := widget.NewLabel(dir)
-	openDir.Truncation = fyne.TextTruncateEllipsis
-	openDir.Selectable = true
-	paths := container.New(layout.NewFormLayout(),
-		widget.NewLabel("アプリの場所"), container.NewBorder(nil, nil, nil, open, openDir),
-		widget.NewLabel("Excel  /  保存先"), f.picker(f.excel, ".xlsx"),
-		widget.NewLabel("CSV  /  読み込み元"), f.picker(f.csv, ".csv"),
-	)
-	hint := widget.NewLabel("Excel を上書き保存します。現在の記録を上回った譜面だけを更新します。")
-	hint.Wrapping = fyne.TextWrapBreak
-	profile, _ := url.Parse("https://x.com/_ryuya_0124")
-	controls := container.NewHBox(f.defaults, f.reset, layout.NewSpacer(), f.start)
-	footer := container.NewBorder(nil, nil, nil, widget.NewHyperlink("@_ryuya_0124", profile), f.status)
-	body := container.NewBorder(container.NewVBox(title, description, widget.NewSeparator(), paths),
-		container.NewVBox(hint, controls, widget.NewSeparator(), footer), nil, nil)
-	w.SetContent(container.NewPadded(container.NewPadded(body)))
-	return f
-}
-
-func setPath(entry *widget.Entry, path string) {
-	entry.SetText(path)
-	entry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyEnd})
-}
-
-func (f *form) loadDefaults() {
-	f.excel.SetText("")
-	f.csv.SetText("")
-	entries, err := os.ReadDir(f.dir)
+func defaults(dir string) (string, string, error) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		f.status.SetText("アプリのフォルダを開けません")
-		return
+		return "", "", err
 	}
+	var excel, csv string
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
 		}
 		name := entry.Name()
 		if strings.EqualFold(name, "TtT_ClearSheet.xlsx") {
-			setPath(f.excel, filepath.Join(f.dir, name))
+			excel = filepath.Join(dir, name)
 		}
-		if f.csv.Text == "" && strings.EqualFold(filepath.Ext(name), ".csv") {
-			setPath(f.csv, filepath.Join(f.dir, name))
+		if csv == "" && strings.EqualFold(filepath.Ext(name), ".csv") {
+			csv = filepath.Join(dir, name)
+		}
+	}
+	return excel, csv, nil
+}
+
+type form struct {
+	dir                                                  string
+	window, controls, excel, csv, start, status, details iup.Ihandle
+	busy                                                 bool
+}
+
+func button(title string, fn func()) iup.Ihandle {
+	return iup.Button(title).On(iup.ActionCB, func(iup.Ihandle) int { fn(); return iup.DEFAULT })
+}
+
+func row(label string, field, action iup.Ihandle) iup.Ihandle {
+	return iup.Hbox(
+		iup.Label(label).SetAttribute("SIZE", "68x"),
+		field,
+		action.SetAttribute("SIZE", "78x"),
+	).SetAttributes("ALIGNMENT=ACENTER,GAP=10")
+}
+
+func newForm(dir string) *form {
+	f := &form{dir: dir}
+	field := func() iup.Ihandle {
+		return iup.Text().SetAttributes("EXPAND=HORIZONTAL,VISIBLECOLUMNS=50").On(iup.ValueChangedCB, func(iup.Ihandle) int {
+			f.changed()
+			return iup.DEFAULT
+		})
+	}
+	f.excel, f.csv = field(), field()
+	f.start = button("処理を開始", f.run).SetAttribute("SIZE", "78x")
+	f.status = iup.Label("選択中のファイル").SetAttribute("EXPAND", "HORIZONTAL")
+	f.details = iup.Text().SetAttributes("MULTILINE=YES,READONLY=YES,WORDWRAP=YES,EXPAND=YES,VISIBLELINES=5,SCROLLBAR=VERTICAL")
+	location := iup.Text().SetAttributes("READONLY=YES,EXPAND=HORIZONTAL,VISIBLECOLUMNS=50").SetAttribute("VALUE", dir)
+	actions := iup.Hbox(button("デフォルトに設定", f.loadDefaults), button("パスをリセット", func() { f.setPaths("", "") }),
+		iup.Fill(), f.start).SetAttributes("GAP=8,ALIGNMENT=ACENTER")
+	f.controls = iup.Vbox(
+		iup.Label("テトテコネクトのスコアを取り込みます。ファイルのドラッグ＆ドロップも使えます。"),
+		row("アプリの場所", location, button("フォルダを開く", f.openFolder)),
+		row("Excel 保存先", f.excel, button("参照…", func() { f.browse(f.excel, ".xlsx") })),
+		row("CSV 入力元", f.csv, button("参照…", func() { f.browse(f.csv, ".csv") })),
+		iup.Label("Excel を上書き保存します。現在の記録を上回った譜面だけを更新します。"),
+		actions,
+	).SetAttribute("GAP", 12)
+	footer := iup.Hbox(f.status, iup.Fill(), iup.Link("https://x.com/_ryuya_0124", "@_ryuya_0124")).SetAttribute("ALIGNMENT", "ACENTER")
+	body := iup.Vbox(f.controls, iup.Label("").SetAttribute("SEPARATOR", "HORIZONTAL"), footer, f.details).SetAttributes("NMARGIN=20x18,NGAP=12")
+	f.window = iup.Dialog(body).SetAttributes("TITLE=TtT_ScoreInput,DROPFILESTARGET=YES,SHRINK=NO")
+	f.window.On(iup.DropFilesCB, func(_ iup.Ihandle, path string, _, _, _ int) int {
+		if !f.busy {
+			switch strings.ToLower(filepath.Ext(path)) {
+			case ".xlsx":
+				f.excel.SetAttribute("VALUE", path)
+			case ".csv":
+				f.csv.SetAttribute("VALUE", path)
+			}
+			f.changed()
+		}
+		return iup.DEFAULT
+	})
+	f.window.On(iup.CloseCB, func(iup.Ihandle) int {
+		if f.busy {
+			return iup.IGNORE
+		}
+		return iup.CLOSE
+	})
+	f.window.On(iup.PostMessageCB, func(_ iup.Ihandle, _ string, _ int, data any) int {
+		result := data.(report)
+		f.busy = false
+		f.controls.SetBool("ACTIVE", true)
+		f.status.SetAttribute("TITLE", result.title)
+		f.details.SetAttribute("VALUE", result.details)
+		return iup.DEFAULT
+	})
+	f.loadDefaults()
+	return f
+}
+
+func (f *form) changed() {
+	excel, csv := f.excel.GetAttribute("VALUE"), f.csv.GetAttribute("VALUE")
+	f.start.SetBool("ACTIVE", excel != "" && csv != "")
+	f.status.SetAttribute("TITLE", "選択中のファイル")
+	name := func(path string) string {
+		if path == "" {
+			return "未選択"
+		}
+		return filepath.Base(path)
+	}
+	f.details.SetAttribute("VALUE", fmt.Sprintf("Excel   %s\nCSV     %s", name(excel), name(csv)))
+}
+
+func (f *form) setPaths(excel, csv string) {
+	f.excel.SetAttribute("VALUE", excel)
+	f.csv.SetAttribute("VALUE", csv)
+	f.changed()
+}
+
+func (f *form) loadDefaults() {
+	excel, csv, err := defaults(f.dir)
+	f.setPaths(excel, csv)
+	if err != nil {
+		f.details.SetAttribute("VALUE", err.Error())
+	}
+}
+
+func (f *form) openFolder() {
+	program := "xdg-open"
+	switch runtime.GOOS {
+	case "darwin":
+		program = "open"
+	case "windows":
+		program = "explorer.exe"
+	}
+	cmd := exec.Command(program, f.dir)
+	if err := cmd.Start(); err != nil {
+		iup.MessageError(f.window, err.Error())
+		return
+	}
+	go cmd.Wait()
+}
+
+func (f *form) browse(field iup.Ihandle, ext string) {
+	picker := iup.FileDlg()
+	defer picker.Destroy()
+	picker.SetAttributeHandle("PARENTDIALOG", f.window)
+	picker.SetAttributes("DIALOGTYPE=OPEN,ALLOWNEW=NO,NOCHANGEDIR=YES")
+	picker.SetAttribute("TITLE", ext+" ファイルを選択")
+	picker.SetAttribute("FILTER", "*"+ext)
+	if current := field.GetAttribute("VALUE"); current != "" {
+		picker.SetAttribute("DIRECTORY", filepath.Dir(current))
+	}
+	if iup.Popup(picker, iup.CENTERPARENT, iup.CENTERPARENT) != iup.ERROR && picker.GetInt("STATUS") == 0 {
+		if path := picker.GetAttribute("VALUE"); path != "" {
+			field.SetAttribute("VALUE", path)
+			f.changed()
 		}
 	}
 }
 
-func (f *form) picker(entry *widget.Entry, ext string) fyne.CanvasObject {
-	browse := widget.NewButtonWithIcon("参照", theme.FolderIcon(), func() {
-		d := dialog.NewFileOpen(func(file fyne.URIReadCloser, err error) {
-			if err != nil {
-				dialog.ShowError(err, f.window)
-				return
-			}
-			if file != nil {
-				defer file.Close()
-				setPath(entry, filepath.FromSlash(file.URI().Path()))
-			}
-		}, f.window)
-		d.SetTitleText(ext + " ファイルを選択")
-		d.SetConfirmText("開く")
-		d.SetDismissText("キャンセル")
-		d.SetFilter(storage.NewExtensionFileFilter([]string{ext}))
-		if entry.Text != "" {
-			if location, err := storage.ListerForURI(storage.NewFileURI(filepath.Dir(entry.Text))); err == nil {
-				d.SetLocation(location)
-			}
-		}
-		d.Resize(f.window.Canvas().Size().Subtract(fyne.NewSize(24, 24)))
-		d.Show()
-	})
-	return container.NewBorder(nil, nil, nil, browse, entry)
+type report struct{ title, details string }
+
+func process(excel, csv string) report {
+	result, err := score.Update(excel, csv)
+	if err != nil {
+		return report{"保存できませんでした", err.Error()}
+	}
+	summary := fmt.Sprintf("%d 譜面を更新しました", result.Updated)
+	if result.Updated == 0 {
+		summary = "更新対象はありませんでした"
+	}
+	details := excel
+	if result.Skipped > 0 {
+		details += fmt.Sprintf("\n対象外の難易度を %d 行スキップしました。", result.Skipped)
+	}
+	if len(result.Missing) > 0 {
+		details += fmt.Sprintf("\n\nExcel に見つからなかった楽曲（%d 曲）\n%s", len(result.Missing), strings.Join(result.Missing, "\n"))
+	}
+	return report{summary, details}
 }
 
 func (f *form) run() {
@@ -180,46 +221,9 @@ func (f *form) run() {
 		return
 	}
 	f.busy = true
-	excel, csv := f.excel.Text, f.csv.Text
-	f.start.Disable()
-	f.status.SetText("処理中…")
-	progress := dialog.NewCustomWithoutButtons("スコアを取り込んでいます", widget.NewProgressBarInfinite(), f.window)
-	progress.Show()
-	f.window.SetCloseIntercept(func() {})
-	go func() {
-		result, err := score.Update(excel, csv)
-		fyne.Do(func() {
-			progress.Hide()
-			f.window.SetCloseIntercept(nil)
-			f.busy = false
-			f.start.Enable()
-			if err != nil {
-				f.status.SetText("保存できませんでした")
-				f.report("エラー", err.Error())
-				return
-			}
-			summary := fmt.Sprintf("%d 譜面を更新しました", result.Updated)
-			if result.Updated == 0 {
-				summary = "更新対象はありませんでした"
-			}
-			f.status.SetText(summary)
-			details := summary + "\n" + excel
-			if result.Skipped > 0 {
-				details += fmt.Sprintf("\n\n対象外の難易度を %d 行スキップしました。", result.Skipped)
-			}
-			if len(result.Missing) > 0 {
-				details += fmt.Sprintf("\n\nExcel に見つからなかった楽曲（%d 曲）\n%s", len(result.Missing), strings.Join(result.Missing, "\n"))
-			}
-			f.report("取り込み結果", details)
-		})
-	}()
-}
-
-func (f *form) report(title, message string) {
-	label := widget.NewLabel(message)
-	label.Wrapping = fyne.TextWrapBreak
-	label.Selectable = true
-	scroll := container.NewVScroll(label)
-	scroll.SetMinSize(fyne.NewSize(480, 135))
-	dialog.NewCustom(title, "閉じる", scroll, f.window).Show()
+	excel, csv := f.excel.GetAttribute("VALUE"), f.csv.GetAttribute("VALUE")
+	f.controls.SetBool("ACTIVE", false)
+	f.status.SetAttribute("TITLE", "処理中…")
+	f.details.SetAttribute("VALUE", "")
+	go func() { iup.PostMessage(f.window, "result", 0, process(excel, csv)) }()
 }
